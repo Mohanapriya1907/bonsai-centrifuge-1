@@ -49,6 +49,8 @@ const hudLevel = document.getElementById("hud-level");
 const hudRpm = document.getElementById("hud-rpm");
 const hudStability = document.getElementById("hud-stability");
 const hudOres = document.getElementById("hud-ores");
+const hudChutes = document.getElementById("hud-chutes");
+const chuteBtn = document.getElementById("chute-btn");
 
 // Game State Variables
 const gameState = {
@@ -71,6 +73,8 @@ const gameState = {
   particles: [],
   floatingTexts: [],
   collectorPulses: [0, 0, 0, 0],
+  activeChute: 0, // 0 = Left chute, 1 = Right chute
+  chuteCounts: [0, 0],
   input: {
     left: false,
     right: false,
@@ -103,6 +107,8 @@ function resetGameState() {
   gameState.particles = [];
   gameState.floatingTexts = [];
   gameState.collectorPulses = [0, 0, 0, 0];
+  gameState.activeChute = 0;
+  gameState.chuteCounts = [0, 0];
   updateHud();
 }
 
@@ -112,6 +118,8 @@ function updateHud() {
   hudRpm.textContent = Math.round(gameState.rpm);
   hudStability.textContent = `${Math.max(0, Math.round(gameState.stability))}%`;
   hudOres.textContent = gameState.oresRemainingToSpawn + gameState.ores.length;
+  hudChutes.textContent = `${gameState.chuteCounts[0]} / ${gameState.chuteCounts[1]}`;
+  chuteBtn.textContent = gameState.activeChute === 0 ? "Chute: Left" : "Chute: Right";
 }
 
 function startGame() {
@@ -122,6 +130,13 @@ function startGame() {
   pauseBtn.disabled = false;
   pauseBtn.textContent = "Pause";
   restartBtn.disabled = false;
+  chuteBtn.disabled = false;
+}
+
+function toggleChute() {
+  if (gameState.mode !== GAME_STATES.PLAYING) return;
+  gameState.activeChute = gameState.activeChute === 0 ? 1 : 0;
+  updateHud();
 }
 
 function restartGame() {
@@ -189,12 +204,23 @@ function update(dt) {
   updateOres(dt);
   updateParticles(dt);
 
+  // Penalize stability if the two output chutes are heavily imbalanced
+  const chuteDiff = Math.abs(gameState.chuteCounts[0] - gameState.chuteCounts[1]);
+  if (chuteDiff > 3) {
+    gameState.stability = Math.max(0, gameState.stability - 3 * dt);
+  }
+
   updateHud();
 }
 
 function spawnMixedOre() {
   const type = ORE_TYPES[gameState.spawnIndex % ORE_TYPES.length];
-  const supply = SUPPLY_POINTS[gameState.spawnIndex % SUPPLY_POINTS.length];
+  // Route through active chute: Left = indices 0, 2; Right = indices 1, 3
+  const chuteOffset = gameState.activeChute === 0 ? 0 : 1;
+  const supplyIndex = chuteOffset + (gameState.spawnIndex % 2) * 2;
+  const supply = SUPPLY_POINTS[supplyIndex];
+
+  gameState.chuteCounts[gameState.activeChute] += 1;
   gameState.spawnIndex += 1;
 
   gameState.ores.push({
@@ -637,15 +663,19 @@ function renderCentrifugeTurntable() {
 }
 
 function renderSupplyPoints() {
-  for (const sp of SUPPLY_POINTS) {
+  for (let i = 0; i < SUPPLY_POINTS.length; i++) {
+    const sp = SUPPLY_POINTS[i];
+    const isLeft = i % 2 === 0;
+    const isActive = (isLeft && gameState.activeChute === 0) || (!isLeft && gameState.activeChute === 1);
+
     ctx.save();
     ctx.translate(sp.x, sp.y);
     ctx.beginPath();
-    ctx.arc(0, 0, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(92, 63, 38, 0.25)";
+    ctx.arc(0, 0, isActive ? 16 : 12, 0, Math.PI * 2);
+    ctx.fillStyle = isActive ? "rgba(196, 98, 61, 0.3)" : "rgba(92, 63, 38, 0.16)";
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#7c5838";
+    ctx.lineWidth = isActive ? 3 : 1.5;
+    ctx.strokeStyle = isActive ? "#c4623d" : "#7c5838";
     ctx.stroke();
     ctx.restore();
   }
@@ -827,6 +857,7 @@ instructionsBtn.addEventListener("click", showInstructions);
 backToMenuBtn.addEventListener("click", hideInstructions);
 pauseBtn.addEventListener("click", togglePause);
 restartBtn.addEventListener("click", restartGame);
+chuteBtn.addEventListener("click", toggleChute);
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
@@ -834,6 +865,10 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     gameState.input.right = true;
+  }
+  if (e.key === " " || e.key === "c" || e.key === "C") {
+    e.preventDefault();
+    toggleChute();
   }
   if (e.key === "Escape" || e.key === "p" || e.key === "P") {
     if (gameState.mode === GAME_STATES.PLAYING || gameState.mode === GAME_STATES.PAUSED) {
