@@ -82,6 +82,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.chute-progress {
+  display: flex;
+  width: 68px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.chute-bar-fill {
+  width: 50%;
+  height: 100%;
+  background: #7ab874;
+  transition: width 0.2s ease;
+}
+
+.chute-bar-fill.right {
+  background: #d9825b;
+}
+
 .hud-actions {
   display: flex;
   align-items: center;

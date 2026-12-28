@@ -54,6 +54,9 @@ const hudOres = document.getElementById("hud-ores");
 const hudCorrect = document.getElementById("hud-correct");
 const hudIncorrect = document.getElementById("hud-incorrect");
 const hudChutes = document.getElementById("hud-chutes");
+const hudBalance = document.getElementById("hud-balance");
+const chuteBarLeft = document.getElementById("chute-bar-left");
+const chuteBarRight = document.getElementById("chute-bar-right");
 const chuteBtn = document.getElementById("chute-btn");
 const soundBtn = document.getElementById("sound-btn");
 
@@ -227,6 +230,15 @@ function updateHud() {
   hudCorrect.textContent = gameState.correctCount;
   hudIncorrect.textContent = gameState.incorrectCount;
   hudChutes.textContent = `${gameState.chuteCounts[0]} / ${gameState.chuteCounts[1]}`;
+  const totalChutes = gameState.chuteCounts[0] + gameState.chuteCounts[1];
+  const leftPct = totalChutes > 0 ? (gameState.chuteCounts[0] / totalChutes) * 100 : 50;
+  chuteBarLeft.style.width = `${leftPct}%`;
+  chuteBarRight.style.width = `${100 - leftPct}%`;
+
+  const imbalanced = Math.abs(gameState.chuteCounts[0] - gameState.chuteCounts[1]) > 3;
+  hudBalance.textContent = imbalanced ? "Imbalanced" : "Balanced";
+  hudBalance.style.color = imbalanced ? "#f28b79" : "#9bd496";
+
   chuteBtn.textContent = gameState.activeChute === 0 ? "Chute: Left" : "Chute: Right";
 }
 
