@@ -3,6 +3,15 @@
 const LOGICAL_WIDTH = 960;
 const LOGICAL_HEIGHT = 600;
 
+const TERRACE_LAYOUT = {
+  centerX: LOGICAL_WIDTH / 2,
+  centerY: 310,
+  centrifugeRadius: 155,
+  collectorOuterRadius: 235,
+  leftTerrace: { x: 24, y: 150, width: 170, height: 320 },
+  rightTerrace: { x: LOGICAL_WIDTH - 194, y: 150, width: 170, height: 320 },
+};
+
 const GAME_STATES = {
   TITLE: "TITLE",
   PLAYING: "PLAYING",
@@ -122,6 +131,95 @@ function update(dt) {
   updateHud();
 }
 
+function drawWoodenPlatform(x, y, width, height) {
+  // Platform shadow
+  ctx.fillStyle = "rgba(40, 32, 22, 0.16)";
+  ctx.fillRect(x + 4, y + 6, width, height);
+
+  // Main wooden plank
+  ctx.fillStyle = "#8d6542";
+  ctx.fillRect(x, y, width, height);
+
+  // Top highlight & bottom trim
+  ctx.fillStyle = "#a57952";
+  ctx.fillRect(x, y, width, 4);
+  ctx.fillStyle = "#624328";
+  ctx.fillRect(x, y + height - 3, width, 3);
+
+  // Support legs
+  ctx.fillStyle = "#6b4a2d";
+  ctx.fillRect(x + 12, y + height, 10, 18);
+  ctx.fillRect(x + width - 22, y + height, 10, 18);
+}
+
+function drawGardenRock(x, y, rx, ry, angle = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = "#8c8577";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.beginPath();
+  ctx.ellipse(-rx * 0.2, -ry * 0.25, rx * 0.5, ry * 0.35, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStoneLantern(x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Base & post
+  ctx.fillStyle = "#8b8476";
+  ctx.fillRect(-12, 0, 24, 8);
+  ctx.fillRect(-6, -24, 12, 24);
+
+  // Lantern chamber
+  ctx.fillStyle = "#9b9384";
+  ctx.fillRect(-11, -40, 22, 16);
+  ctx.fillStyle = "#f2cf7e";
+  ctx.fillRect(-5, -36, 10, 8);
+
+  // Roof
+  ctx.fillStyle = "#7a7366";
+  ctx.beginPath();
+  ctx.moveTo(-18, -40);
+  ctx.lineTo(0, -54);
+  ctx.lineTo(18, -40);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBambooCluster(x, y, height, count) {
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const bx = x + i * 11;
+    const bh = height - (i % 2) * 24;
+    ctx.strokeStyle = "rgba(86, 128, 78, 0.45)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(bx, y);
+    ctx.lineTo(bx, y - bh);
+    ctx.stroke();
+
+    // Bamboo nodes
+    ctx.strokeStyle = "rgba(60, 95, 54, 0.5)";
+    ctx.lineWidth = 2;
+    for (let ny = y - 24; ny > y - bh; ny -= 26) {
+      ctx.beginPath();
+      ctx.moveTo(bx - 3, ny);
+      ctx.lineTo(bx + 3, ny);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function drawMiniatureBonsai(x, y, scale) {
   ctx.save();
   ctx.translate(x, y);
@@ -133,7 +231,7 @@ function drawMiniatureBonsai(x, y, scale) {
   ctx.fillStyle = "#8f4329";
   ctx.fillRect(-30, -4, 60, 6);
 
-  // Trunk
+  // Main trunk & secondary branch
   ctx.strokeStyle = "#5c4028";
   ctx.lineWidth = 8;
   ctx.lineCap = "round";
@@ -142,9 +240,15 @@ function drawMiniatureBonsai(x, y, scale) {
   ctx.quadraticCurveTo(-12, -26, 4, -44);
   ctx.stroke();
 
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-4, -22);
+  ctx.quadraticCurveTo(-18, -28, -20, -36);
+  ctx.stroke();
+
   // Foliage clouds
   const leaves = [
-    { x: -16, y: -38, r: 16, color: "#3d6e3f" },
+    { x: -18, y: -38, r: 15, color: "#3d6e3f" },
     { x: 14, y: -42, r: 18, color: "#4d7c4a" },
     { x: 0, y: -56, r: 20, color: "#2f5d34" },
   ];
@@ -158,6 +262,29 @@ function drawMiniatureBonsai(x, y, scale) {
   ctx.restore();
 }
 
+function renderCentralDeck() {
+  const { centerX, centerY, collectorOuterRadius } = TERRACE_LAYOUT;
+
+  // Recessed stone deck for centrifuge & outer collector rings
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, collectorOuterRadius + 18, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(232, 225, 210, 0.72)";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#9c876c";
+  ctx.stroke();
+
+  // Subtle collector ring guide track
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, collectorOuterRadius - 12, 0, Math.PI * 2);
+  ctx.setLineDash([10, 8]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(92, 63, 38, 0.28)";
+  ctx.stroke();
+  ctx.restore();
+}
+
 function renderTerraceBackground() {
   // Sky / garden backdrop
   const skyGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
@@ -166,6 +293,10 @@ function renderTerraceBackground() {
   skyGrad.addColorStop(1, "#c8bea9");
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  // Subtle background bamboo clusters
+  drawBambooCluster(215, 430, 210, 3);
+  drawBambooCluster(LOGICAL_WIDTH - 245, 430, 195, 3);
 
   // Distant misty garden hills
   ctx.fillStyle = "rgba(116, 148, 110, 0.24)";
@@ -189,28 +320,33 @@ function renderTerraceBackground() {
     ctx.fillRect(x, LOGICAL_HEIGHT * 0.7, 14, LOGICAL_HEIGHT * 0.3);
   }
 
-  // Left & right wooden bonsai platforms
-  ctx.fillStyle = "#8d6542";
-  ctx.fillRect(36, 392, 130, 14);
-  ctx.fillRect(LOGICAL_WIDTH - 166, 392, 130, 14);
+  // Left & right tiered wooden bonsai platforms
+  drawWoodenPlatform(30, 388, 145, 14);
+  drawWoodenPlatform(48, 252, 110, 12);
+  drawWoodenPlatform(LOGICAL_WIDTH - 175, 388, 145, 14);
+  drawWoodenPlatform(LOGICAL_WIDTH - 158, 252, 110, 12);
 
-  // Decorative miniature bonsai trees
-  drawMiniatureBonsai(100, 374, 1);
-  drawMiniatureBonsai(LOGICAL_WIDTH - 100, 374, 0.95);
+  // Miniature bonsai trees on terraces
+  drawMiniatureBonsai(102, 370, 0.95);
+  drawMiniatureBonsai(103, 234, 0.72);
+  drawMiniatureBonsai(LOGICAL_WIDTH - 102, 370, 0.95);
+  drawMiniatureBonsai(LOGICAL_WIDTH - 103, 234, 0.72);
 
-  // Decorative garden pebbles
-  ctx.fillStyle = "#9b9280";
-  ctx.beginPath();
-  ctx.ellipse(190, 520, 18, 9, 0, 0, Math.PI * 2);
-  ctx.ellipse(214, 526, 11, 6, 0.2, 0, Math.PI * 2);
-  ctx.ellipse(LOGICAL_WIDTH - 195, 524, 16, 8, -0.1, 0, Math.PI * 2);
-  ctx.fill();
+  // Decorative stone lantern & garden rocks
+  drawStoneLantern(155, 518, 0.85);
+  drawGardenRock(75, 524, 20, 10, 0.1);
+  drawGardenRock(104, 529, 13, 7, -0.2);
+  drawGardenRock(LOGICAL_WIDTH - 90, 524, 22, 11, -0.1);
+  drawGardenRock(LOGICAL_WIDTH - 122, 530, 12, 6, 0.2);
+
+  // Central centrifuge & collector ring deck
+  renderCentralDeck();
 }
 
 function renderCentrifugeTurntable() {
-  const cx = LOGICAL_WIDTH / 2;
-  const cy = LOGICAL_HEIGHT / 2 + 20;
-  const radius = 190;
+  const cx = TERRACE_LAYOUT.centerX;
+  const cy = TERRACE_LAYOUT.centerY;
+  const radius = TERRACE_LAYOUT.centrifugeRadius;
 
   ctx.save();
   ctx.translate(cx, cy);
