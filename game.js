@@ -66,6 +66,10 @@ const gameOverScreen = document.getElementById("game-over-screen");
 const gameOverStats = document.getElementById("game-over-stats");
 const gameOverRestartBtn = document.getElementById("gameover-restart-btn");
 
+const touchLeftBtn = document.getElementById("touch-left-btn");
+const touchRightBtn = document.getElementById("touch-right-btn");
+const touchChuteBtn = document.getElementById("touch-chute-btn");
+
 // Game State Variables
 const gameState = {
   mode: GAME_STATES.TITLE,
@@ -1141,6 +1145,37 @@ window.addEventListener("pointerup", () => {
   gameState.input.pointerActive = false;
   gameState.input.pointerSide = 0;
 });
+
+// Mobile Touch Button Controls
+touchLeftBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  gameState.input.left = true;
+});
+touchLeftBtn.addEventListener("pointerup", () => {
+  gameState.input.left = false;
+});
+touchLeftBtn.addEventListener("pointerleave", () => {
+  gameState.input.left = false;
+});
+touchLeftBtn.addEventListener("pointercancel", () => {
+  gameState.input.left = false;
+});
+
+touchRightBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  gameState.input.right = true;
+});
+touchRightBtn.addEventListener("pointerup", () => {
+  gameState.input.right = false;
+});
+touchRightBtn.addEventListener("pointerleave", () => {
+  gameState.input.right = false;
+});
+touchRightBtn.addEventListener("pointercancel", () => {
+  gameState.input.right = false;
+});
+
+touchChuteBtn.addEventListener("click", toggleChute);
 
 // Initialize & Start Loop
 initCanvasSize();

@@ -304,6 +304,48 @@ body {
   color: var(--hud-text);
 }
 
+/* Mobile Touch Controls */
+#mobile-controls {
+  display: none;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.touch-btn {
+  flex: 1;
+  background: var(--hud-bg);
+  color: var(--hud-text);
+  border: 2px solid var(--terrace-wood);
+  border-radius: 10px;
+  padding: 12px 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-btn:active {
+  background: var(--accent-terracotta);
+  border-color: #fff;
+}
+
+.touch-chute {
+  flex: 0.8;
+  background: #3d4b39;
+}
+
+@media (max-width: 820px), (pointer: coarse) {
+  #mobile-controls {
+    display: flex;
+  }
+
+  #controls-bar {
+    display: none;
+  }
+}
+
 /* Mobile adjustments */
 @media (max-width: 640px) {
   #game-container {
