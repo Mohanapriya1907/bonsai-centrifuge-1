@@ -735,6 +735,23 @@ function renderCentrifugeTurntable() {
   ctx.strokeStyle = "#2f5d34";
   ctx.stroke();
 
+  // Concentric inner pruning ring for advanced visual alignment
+  ctx.beginPath();
+  ctx.arc(0, 0, innerRadius * 0.55, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(92, 63, 38, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Centrifuge state badge below hub
+  const speed = Math.abs(gameState.angularVelocity);
+  const stateLabel = speed > 2.2 ? "HIGH RPM" : speed > 0.35 ? "SEPARATING" : "IDLE";
+  ctx.save();
+  ctx.fillStyle = speed > 0.35 ? "#2f5d34" : "#6b5b4b";
+  ctx.font = "bold 11px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(stateLabel, cx, cy + 40);
   ctx.restore();
 
   // Direction indicator arc around the drum rim
