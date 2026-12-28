@@ -70,6 +70,7 @@ const gameState = {
   spawnIndex: 0,
   particles: [],
   floatingTexts: [],
+  collectorPulses: [0, 0, 0, 0],
   input: {
     left: false,
     right: false,
@@ -101,6 +102,7 @@ function resetGameState() {
   gameState.spawnIndex = 0;
   gameState.particles = [];
   gameState.floatingTexts = [];
+  gameState.collectorPulses = [0, 0, 0, 0];
   updateHud();
 }
 
@@ -250,7 +252,8 @@ function updateOres(dt) {
       ore.y += Math.sin(ore.exitAngle) * ore.exitSpeed * dt;
 
       const dist = Math.hypot(ore.x - cx, ore.y - cy);
-      if (dist >= collectorRadius) {
+      if (dist >= collectorRadius && !ore.collected) {
+        ore.collected = true;
         resolveOreCollector(ore);
         gameState.ores.splice(i, 1);
       }
@@ -269,6 +272,8 @@ function resolveOreCollector(ore) {
   const sectorIndex = Math.floor(angle / (Math.PI / 2)) % 4;
   const targetType = ORE_TYPES[sectorIndex];
 
+  gameState.collectorPulses[sectorIndex] = 1.0;
+
   if (targetType.id === ore.type.id) {
     const pts = 100 * gameState.level;
     gameState.score += pts;
@@ -278,6 +283,7 @@ function resolveOreCollector(ore) {
     gameState.stability = Math.max(0, gameState.stability - 12);
     spawnFeedback(ore.x, ore.y, "Mismatch!", "#b33a2b", "#d9534f");
   }
+  updateHud();
 }
 
 function spawnFeedback(x, y, text, textColor, particleColor) {
@@ -320,6 +326,12 @@ function updateParticles(dt) {
     ft.y -= 28 * dt;
     ft.life -= dt;
     if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
+  }
+
+  for (let i = 0; i < gameState.collectorPulses.length; i++) {
+    if (gameState.collectorPulses[i] > 0) {
+      gameState.collectorPulses[i] = Math.max(0, gameState.collectorPulses[i] - dt * 2.5);
+    }
   }
 }
 
@@ -721,20 +733,30 @@ function renderCollectorRings() {
 
   for (let i = 0; i < 4; i++) {
     const type = ORE_TYPES[i];
+    const pulse = gameState.collectorPulses[i];
     const startAngle = (i * Math.PI) / 2 + 0.06;
     const endAngle = ((i + 1) * Math.PI) / 2 - 0.06;
 
+    // Outer dark trim for distinct ring definition
     ctx.beginPath();
-    ctx.arc(0, 0, ringRadius, startAngle, endAngle);
-    ctx.lineWidth = 14;
+    ctx.arc(0, 0, ringRadius + pulse * 4, startAngle, endAngle);
+    ctx.lineWidth = 18 + pulse * 6;
+    ctx.strokeStyle = type.stroke;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Main colored collector arc
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius + pulse * 4, startAngle, endAngle);
+    ctx.lineWidth = 12 + pulse * 4;
     ctx.strokeStyle = type.color;
     ctx.lineCap = "round";
     ctx.stroke();
 
     // Label at arc midpoint
     const midAngle = (startAngle + endAngle) / 2;
-    const lx = Math.cos(midAngle) * (ringRadius + 20);
-    const ly = Math.sin(midAngle) * (ringRadius + 20);
+    const lx = Math.cos(midAngle) * (ringRadius + 24);
+    const ly = Math.sin(midAngle) * (ringRadius + 24);
     ctx.fillStyle = type.stroke;
     ctx.font = "bold 12px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
