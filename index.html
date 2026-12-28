@@ -30,6 +30,7 @@
       </div>
       <div class="hud-actions">
         <button id="pause-btn" type="button" class="hud-btn" disabled>Pause</button>
+        <button id="restart-btn" type="button" class="hud-btn" disabled>Restart</button>
       </div>
     </header>
 
@@ -38,16 +39,43 @@
       <canvas id="game-canvas" width="960" height="600" aria-label="Bonsai Centrifuge Game Canvas"></canvas>
 
       <!-- Title Screen Overlay -->
-      <section id="title-screen" class="overlay" aria-label="Title Screen">
+      <section id="title-screen" class="overlay" aria-label="Main Menu">
         <div class="overlay-card">
           <p class="game-code">G1103</p>
           <h1 class="game-title">Bonsai Centrifuge</h1>
           <p class="game-subtitle">Miniature Bonsai Terrace</p>
           <p class="game-desc">
-            Balance centrifugal force on the terrace turntable. Keep your miniature
-            bonsai specimens steady and thriving as the spin intensifies.
+            Welcome to the serene terrace workshop. Harness centrifugal force on the
+            spinning platter to separate mixed ores into their corresponding outer
+            collector rings while keeping your miniature bonsai garden in harmony.
           </p>
-          <button id="start-btn" type="button" class="primary-btn">Start Game</button>
+          <div class="objective-box">
+            <span class="objective-label">Objective</span>
+            <p class="objective-text">
+              Separate mixed ores into their matching outer collector rings as the
+              centrifuge spins.
+            </p>
+          </div>
+          <div class="menu-actions">
+            <button id="start-btn" type="button" class="primary-btn">Start Game</button>
+            <button id="instructions-btn" type="button" class="secondary-btn">Instructions</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Overlay -->
+      <section id="instructions-screen" class="overlay hidden" aria-label="Instructions">
+        <div class="overlay-card">
+          <h2 class="overlay-heading">How to Play</h2>
+          <ul class="instructions-list">
+            <li><strong>Objective:</strong> Guide and separate mixed ores into their corresponding outer collector rings.</li>
+            <li><strong>Controls:</strong> Use <strong>Arrow Keys / A &amp; D</strong>, or <strong>Click / Touch</strong> to steer and balance the centrifuge.</li>
+            <li><strong>Stability:</strong> Keep the turntable balanced—excessive wobble reduces terrace stability.</li>
+            <li><strong>Pause / Restart:</strong> Press <strong>P</strong> or <strong>Esc</strong> to pause, or use the HUD buttons anytime.</li>
+          </ul>
+          <div class="menu-actions">
+            <button id="back-to-menu-btn" type="button" class="primary-btn">Back to Menu</button>
+          </div>
         </div>
       </section>
     </main>
