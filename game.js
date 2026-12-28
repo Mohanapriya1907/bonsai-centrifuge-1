@@ -65,10 +65,14 @@ const levelCompleteTitle = document.getElementById("level-complete-title");
 const levelCompleteStats = document.getElementById("level-complete-stats");
 const nextLevelBtn = document.getElementById("next-level-btn");
 const retryLevelBtn = document.getElementById("retry-level-btn");
+const winRestartGameBtn = document.getElementById("win-restart-game-btn");
+const winMenuBtn = document.getElementById("win-menu-btn");
 
 const gameOverScreen = document.getElementById("game-over-screen");
 const gameOverStats = document.getElementById("game-over-stats");
 const gameOverRestartBtn = document.getElementById("gameover-restart-btn");
+const loseRestartGameBtn = document.getElementById("lose-restart-game-btn");
+const loseMenuBtn = document.getElementById("lose-menu-btn");
 
 const touchLeftBtn = document.getElementById("touch-left-btn");
 const touchRightBtn = document.getElementById("touch-right-btn");
@@ -259,6 +263,22 @@ function restartGame() {
   startGame(true);
 }
 
+function restartFullGame() {
+  startGame(false);
+}
+
+function returnToMainMenu() {
+  resetGameState(false);
+  gameState.mode = GAME_STATES.TITLE;
+  levelCompleteScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
+  instructionsScreen.classList.add("hidden");
+  titleScreen.classList.remove("hidden");
+  pauseBtn.disabled = true;
+  restartBtn.disabled = true;
+  chuteBtn.disabled = true;
+}
+
 function nextLevel() {
   gameState.level += 1;
   startGame(true);
@@ -356,7 +376,9 @@ function update(dt) {
     gameState.score += balanceBonus;
     gameState.mode = GAME_STATES.LEVEL_COMPLETE;
     AudioEngine.playLevelComplete();
-    levelCompleteTitle.textContent = `Level ${gameState.level} Complete!`;
+    const isFinalVictory = gameState.level >= 2;
+    levelCompleteTitle.textContent = isFinalVictory ? "Victory! Terrace Mastered!" : `Level ${gameState.level} Complete!`;
+    nextLevelBtn.style.display = isFinalVictory ? "none" : "";
     levelCompleteStats.textContent = `Final Score: ${Math.floor(gameState.score)} • Correct: ${gameState.correctCount} • Errors: ${gameState.incorrectCount}${balanced ? ` • Balance Bonus: +${balanceBonus}` : ""}`;
     levelCompleteScreen.classList.remove("hidden");
   }
@@ -1150,7 +1172,11 @@ chuteBtn.addEventListener("click", toggleChute);
 soundBtn.addEventListener("click", toggleSound);
 nextLevelBtn.addEventListener("click", nextLevel);
 retryLevelBtn.addEventListener("click", restartGame);
+winRestartGameBtn.addEventListener("click", restartFullGame);
+winMenuBtn.addEventListener("click", returnToMainMenu);
 gameOverRestartBtn.addEventListener("click", restartGame);
+loseRestartGameBtn.addEventListener("click", restartFullGame);
+loseMenuBtn.addEventListener("click", returnToMainMenu);
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
