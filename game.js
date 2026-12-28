@@ -12,6 +12,20 @@ const TERRACE_LAYOUT = {
   rightTerrace: { x: LOGICAL_WIDTH - 194, y: 150, width: 170, height: 320 },
 };
 
+const ORE_TYPES = [
+  { id: "copper", label: "Copper", color: "#c4623d", stroke: "#8a3e22", shape: "hex" },
+  { id: "jade", label: "Jade", color: "#4d7c4a", stroke: "#2b4d29", shape: "diamond" },
+  { id: "amber", label: "Amber", color: "#c9963b", stroke: "#87611e", shape: "circle" },
+  { id: "cobalt", label: "Cobalt", color: "#4a7c96", stroke: "#2c5063", shape: "square" },
+];
+
+const SUPPLY_POINTS = [
+  { x: 230, y: 120 },
+  { x: LOGICAL_WIDTH - 230, y: 120 },
+  { x: 230, y: LOGICAL_HEIGHT - 100 },
+  { x: LOGICAL_WIDTH - 230, y: LOGICAL_HEIGHT - 100 },
+];
+
 const GAME_STATES = {
   TITLE: "TITLE",
   PLAYING: "PLAYING",
@@ -34,6 +48,7 @@ const hudScore = document.getElementById("hud-score");
 const hudLevel = document.getElementById("hud-level");
 const hudRpm = document.getElementById("hud-rpm");
 const hudStability = document.getElementById("hud-stability");
+const hudOres = document.getElementById("hud-ores");
 
 // Game State Variables
 const gameState = {
@@ -49,6 +64,10 @@ const gameState = {
   turntableAngle: 0,
   lastFrameTime: 0,
   bonsaiPots: [],
+  ores: [],
+  oresRemainingToSpawn: 16,
+  spawnTimer: 0,
+  spawnIndex: 0,
   particles: [],
   input: {
     left: false,
@@ -75,6 +94,10 @@ function resetGameState() {
   gameState.elapsedTime = 0;
   gameState.turntableAngle = 0;
   gameState.bonsaiPots = [];
+  gameState.ores = [];
+  gameState.oresRemainingToSpawn = 12 + gameState.level * 4;
+  gameState.spawnTimer = 0.6;
+  gameState.spawnIndex = 0;
   gameState.particles = [];
   updateHud();
 }
@@ -84,6 +107,7 @@ function updateHud() {
   hudLevel.textContent = gameState.level;
   hudRpm.textContent = Math.round(gameState.rpm);
   hudStability.textContent = `${Math.max(0, Math.round(gameState.stability))}%`;
+  hudOres.textContent = gameState.oresRemainingToSpawn + gameState.ores.length;
 }
 
 function startGame() {
@@ -147,7 +171,64 @@ function update(dt) {
   gameState.turntableAngle = (gameState.turntableAngle + gameState.angularVelocity * dt) % (Math.PI * 2);
   gameState.rpm = Math.abs((gameState.angularVelocity * 60) / (Math.PI * 2));
 
+  // Controlled mixed ore generation
+  if (gameState.oresRemainingToSpawn > 0) {
+    gameState.spawnTimer -= dt;
+    if (gameState.spawnTimer <= 0) {
+      spawnMixedOre();
+      gameState.oresRemainingToSpawn -= 1;
+      gameState.spawnTimer = Math.max(0.75, 1.45 - gameState.level * 0.08);
+    }
+  }
+
+  // Move ores from supply points toward the central rotating drum
+  updateOres(dt);
+
   updateHud();
+}
+
+function spawnMixedOre() {
+  const type = ORE_TYPES[gameState.spawnIndex % ORE_TYPES.length];
+  const supply = SUPPLY_POINTS[gameState.spawnIndex % SUPPLY_POINTS.length];
+  gameState.spawnIndex += 1;
+
+  gameState.ores.push({
+    type,
+    x: supply.x,
+    y: supply.y,
+    radius: 11,
+    speed: 95 + gameState.level * 6,
+    state: "incoming", // "incoming" | "in_drum"
+    drumAngleOffset: 0,
+    drumDist: 0,
+  });
+}
+
+function updateOres(dt) {
+  const cx = TERRACE_LAYOUT.centerX;
+  const cy = TERRACE_LAYOUT.centerY;
+  const drumRim = TERRACE_LAYOUT.centrifugeRadius - 24;
+
+  for (const ore of gameState.ores) {
+    if (ore.state === "incoming") {
+      const dx = cx - ore.x;
+      const dy = cy - ore.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= drumRim) {
+        ore.state = "in_drum";
+        ore.drumDist = Math.max(38, dist * 0.72);
+        ore.drumAngleOffset = Math.atan2(ore.y - cy, ore.x - cx) - gameState.turntableAngle;
+      } else if (dist > 0) {
+        ore.x += (dx / dist) * ore.speed * dt;
+        ore.y += (dy / dist) * ore.speed * dt;
+      }
+    } else if (ore.state === "in_drum") {
+      const worldAngle = gameState.turntableAngle + ore.drumAngleOffset;
+      ore.x = cx + Math.cos(worldAngle) * ore.drumDist;
+      ore.y = cy + Math.sin(worldAngle) * ore.drumDist;
+    }
+  }
 }
 
 function drawWoodenPlatform(x, y, width, height) {
@@ -451,10 +532,100 @@ function renderCentrifugeTurntable() {
   }
 }
 
+function renderSupplyPoints() {
+  for (const sp of SUPPLY_POINTS) {
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(92, 63, 38, 0.25)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#7c5838";
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function renderOres() {
+  for (const ore of gameState.ores) {
+    const { x, y, radius, type } = ore;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = type.color;
+    ctx.strokeStyle = type.stroke;
+    ctx.lineWidth = 2;
+
+    if (type.shape === "circle") {
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Inner ring pattern
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+      ctx.strokeStyle = "#fff8e8";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else if (type.shape === "diamond") {
+      ctx.beginPath();
+      ctx.moveTo(0, -radius);
+      ctx.lineTo(radius, 0);
+      ctx.lineTo(0, radius);
+      ctx.lineTo(-radius, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Inner cross pattern
+      ctx.strokeStyle = "#eef7ed";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(4, 0);
+      ctx.moveTo(0, -4);
+      ctx.lineTo(0, 4);
+      ctx.stroke();
+    } else if (type.shape === "hex") {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = Math.cos(a) * radius;
+        const py = Math.sin(a) * radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Inner dot pattern
+      ctx.fillStyle = "#fff0e6";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Rounded square
+      const s = radius * 0.85;
+      ctx.fillRect(-s, -s, s * 2, s * 2);
+      ctx.strokeRect(-s, -s, s * 2, s * 2);
+      // Inner stripe pattern
+      ctx.strokeStyle = "#e6f2f8";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-s + 3, 0);
+      ctx.lineTo(s - 3, 0);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
 function render() {
   ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
   renderTerraceBackground();
+  renderSupplyPoints();
   renderCentrifugeTurntable();
+  renderOres();
 
   if (gameState.mode === GAME_STATES.PAUSED) {
     ctx.fillStyle = "rgba(30, 38, 28, 0.45)";
