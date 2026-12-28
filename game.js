@@ -69,6 +69,7 @@ const gameState = {
   spawnTimer: 0,
   spawnIndex: 0,
   particles: [],
+  floatingTexts: [],
   input: {
     left: false,
     right: false,
@@ -99,6 +100,7 @@ function resetGameState() {
   gameState.spawnTimer = 0.6;
   gameState.spawnIndex = 0;
   gameState.particles = [];
+  gameState.floatingTexts = [];
   updateHud();
 }
 
@@ -183,6 +185,7 @@ function update(dt) {
 
   // Move ores from supply points toward the central rotating drum
   updateOres(dt);
+  updateParticles(dt);
 
   updateHud();
 }
@@ -208,8 +211,12 @@ function updateOres(dt) {
   const cx = TERRACE_LAYOUT.centerX;
   const cy = TERRACE_LAYOUT.centerY;
   const drumRim = TERRACE_LAYOUT.centrifugeRadius - 24;
+  const collectorRadius = TERRACE_LAYOUT.collectorOuterRadius - 12;
+  const spinSpeed = Math.abs(gameState.angularVelocity);
 
-  for (const ore of gameState.ores) {
+  for (let i = gameState.ores.length - 1; i >= 0; i--) {
+    const ore = gameState.ores[i];
+
     if (ore.state === "incoming") {
       const dx = cx - ore.x;
       const dy = cy - ore.y;
@@ -224,10 +231,95 @@ function updateOres(dt) {
         ore.y += (dy / dist) * ore.speed * dt;
       }
     } else if (ore.state === "in_drum") {
+      // Centrifugal force pushes ore outward when drum spins
+      if (spinSpeed > 0.35) {
+        ore.drumDist += spinSpeed * 26 * dt;
+      }
+
       const worldAngle = gameState.turntableAngle + ore.drumAngleOffset;
       ore.x = cx + Math.cos(worldAngle) * ore.drumDist;
       ore.y = cy + Math.sin(worldAngle) * ore.drumDist;
+
+      if (ore.drumDist >= TERRACE_LAYOUT.centrifugeRadius - 6) {
+        ore.state = "separating";
+        ore.exitAngle = worldAngle;
+        ore.exitSpeed = 210 + spinSpeed * 35;
+      }
+    } else if (ore.state === "separating") {
+      ore.x += Math.cos(ore.exitAngle) * ore.exitSpeed * dt;
+      ore.y += Math.sin(ore.exitAngle) * ore.exitSpeed * dt;
+
+      const dist = Math.hypot(ore.x - cx, ore.y - cy);
+      if (dist >= collectorRadius) {
+        resolveOreCollector(ore);
+        gameState.ores.splice(i, 1);
+      }
     }
+  }
+}
+
+function normalizeAngle(angle) {
+  let a = angle % (Math.PI * 2);
+  if (a < 0) a += Math.PI * 2;
+  return a;
+}
+
+function resolveOreCollector(ore) {
+  const angle = normalizeAngle(ore.exitAngle);
+  const sectorIndex = Math.floor(angle / (Math.PI / 2)) % 4;
+  const targetType = ORE_TYPES[sectorIndex];
+
+  if (targetType.id === ore.type.id) {
+    const pts = 100 * gameState.level;
+    gameState.score += pts;
+    gameState.stability = Math.min(100, gameState.stability + 2);
+    spawnFeedback(ore.x, ore.y, `+${pts}`, "#2f5d34", ore.type.color);
+  } else {
+    gameState.stability = Math.max(0, gameState.stability - 12);
+    spawnFeedback(ore.x, ore.y, "Mismatch!", "#b33a2b", "#d9534f");
+  }
+}
+
+function spawnFeedback(x, y, text, textColor, particleColor) {
+  gameState.floatingTexts.push({
+    x,
+    y,
+    text,
+    color: textColor,
+    life: 0.9,
+    maxLife: 0.9,
+  });
+
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+    const speed = 50 + Math.random() * 70;
+    gameState.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed,
+      radius: 3 + Math.random() * 2,
+      color: particleColor,
+      life: 0.45,
+      maxLife: 0.45,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const p = gameState.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) gameState.particles.splice(i, 1);
+  }
+
+  for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+    const ft = gameState.floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
   }
 }
 
@@ -620,12 +712,69 @@ function renderOres() {
   }
 }
 
+function renderCollectorRings() {
+  const { centerX, centerY, collectorOuterRadius } = TERRACE_LAYOUT;
+  const ringRadius = collectorOuterRadius - 8;
+
+  ctx.save();
+  ctx.translate(centerX, centerY);
+
+  for (let i = 0; i < 4; i++) {
+    const type = ORE_TYPES[i];
+    const startAngle = (i * Math.PI) / 2 + 0.06;
+    const endAngle = ((i + 1) * Math.PI) / 2 - 0.06;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius, startAngle, endAngle);
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = type.color;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Label at arc midpoint
+    const midAngle = (startAngle + endAngle) / 2;
+    const lx = Math.cos(midAngle) * (ringRadius + 20);
+    const ly = Math.sin(midAngle) * (ringRadius + 20);
+    ctx.fillStyle = type.stroke;
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(type.label.toUpperCase(), lx, ly);
+  }
+
+  ctx.restore();
+}
+
+function renderFeedback() {
+  for (const p of gameState.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (const ft of gameState.floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.fillStyle = ft.color;
+    ctx.font = "bold 16px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+}
+
 function render() {
   ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
   renderTerraceBackground();
+  renderCollectorRings();
   renderSupplyPoints();
   renderCentrifugeTurntable();
   renderOres();
+  renderFeedback();
 
   if (gameState.mode === GAME_STATES.PAUSED) {
     ctx.fillStyle = "rgba(30, 38, 28, 0.45)";
