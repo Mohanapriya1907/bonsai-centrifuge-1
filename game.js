@@ -75,6 +75,7 @@ const gameState = {
   collectorPulses: [0, 0, 0, 0],
   activeChute: 0, // 0 = Left chute, 1 = Right chute
   chuteCounts: [0, 0],
+  branchKnots: [],
   input: {
     left: false,
     right: false,
@@ -109,7 +110,21 @@ function resetGameState() {
   gameState.collectorPulses = [0, 0, 0, 0];
   gameState.activeChute = 0;
   gameState.chuteCounts = [0, 0];
+  initBranchKnots();
   updateHud();
+}
+
+function initBranchKnots() {
+  const cx = TERRACE_LAYOUT.centerX;
+  const cy = TERRACE_LAYOUT.centerY;
+  gameState.branchKnots = [
+    // Static branch knots
+    { type: "static", x: cx - 185, y: cy - 30, radius: 15 },
+    { type: "static", x: cx + 185, y: cy + 30, radius: 15 },
+    // Moving branch knots orbiting between drum and collector rings
+    { type: "moving", orbitRadius: 190, angle: 0.8, speed: 0.75, radius: 14, x: 0, y: 0 },
+    { type: "moving", orbitRadius: 190, angle: 3.9, speed: -0.65, radius: 14, x: 0, y: 0 },
+  ];
 }
 
 function updateHud() {
@@ -201,6 +216,7 @@ function update(dt) {
   }
 
   // Move ores from supply points toward the central rotating drum
+  updateBranchKnots(dt);
   updateOres(dt);
   updateParticles(dt);
 
@@ -233,6 +249,19 @@ function spawnMixedOre() {
     drumAngleOffset: 0,
     drumDist: 0,
   });
+}
+
+function updateBranchKnots(dt) {
+  const cx = TERRACE_LAYOUT.centerX;
+  const cy = TERRACE_LAYOUT.centerY;
+
+  for (const knot of gameState.branchKnots) {
+    if (knot.type === "moving") {
+      knot.angle = (knot.angle + knot.speed * dt) % (Math.PI * 2);
+      knot.x = cx + Math.cos(knot.angle) * knot.orbitRadius;
+      knot.y = cy + Math.sin(knot.angle) * knot.orbitRadius;
+    }
+  }
 }
 
 function updateOres(dt) {
@@ -282,6 +311,22 @@ function updateOres(dt) {
         ore.collected = true;
         resolveOreCollector(ore);
         gameState.ores.splice(i, 1);
+        continue;
+      }
+    }
+
+    // Check collision with branch knot obstacles
+    if (ore.hitCooldown > 0) {
+      ore.hitCooldown -= dt;
+    } else if (ore.state === "incoming" || ore.state === "separating") {
+      for (const knot of gameState.branchKnots) {
+        const kDist = Math.hypot(ore.x - knot.x, ore.y - knot.y);
+        if (kDist < ore.radius + knot.radius) {
+          ore.hitCooldown = 0.6;
+          gameState.stability = Math.max(0, gameState.stability - 8);
+          spawnFeedback(ore.x, ore.y, "Knot Hit!", "#b33a2b", "#7c5838");
+          break;
+        }
       }
     }
   }
@@ -819,12 +864,44 @@ function renderFeedback() {
   }
 }
 
+function renderBranchKnots() {
+  for (const knot of gameState.branchKnots) {
+    ctx.save();
+    ctx.translate(knot.x, knot.y);
+
+    // Subtle danger aura
+    ctx.beginPath();
+    ctx.arc(0, 0, knot.radius + 5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(196, 62, 45, 0.22)";
+    ctx.fill();
+
+    // Gnarled branch knot body
+    ctx.beginPath();
+    ctx.arc(0, 0, knot.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#4f3622";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#c43e2d";
+    ctx.stroke();
+
+    // Inner wood swirl
+    ctx.beginPath();
+    ctx.arc(-2, -2, knot.radius * 0.45, 0, Math.PI * 1.5);
+    ctx.strokeStyle = "#8d6542";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
 function render() {
   ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
   renderTerraceBackground();
   renderCollectorRings();
   renderSupplyPoints();
   renderCentrifugeTurntable();
+  renderBranchKnots();
   renderOres();
   renderFeedback();
 
