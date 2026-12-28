@@ -136,7 +136,7 @@ function resetGameState(keepLevel = false) {
 function initBranchKnots() {
   const cx = TERRACE_LAYOUT.centerX;
   const cy = TERRACE_LAYOUT.centerY;
-  gameState.branchKnots = [
+  const knots = [
     // Static branch knots
     { type: "static", x: cx - 185, y: cy - 30, radius: 15 },
     { type: "static", x: cx + 185, y: cy + 30, radius: 15 },
@@ -144,6 +144,15 @@ function initBranchKnots() {
     { type: "moving", orbitRadius: 190, angle: 0.8, speed: 0.75, radius: 14, x: 0, y: 0 },
     { type: "moving", orbitRadius: 190, angle: 3.9, speed: -0.65, radius: 14, x: 0, y: 0 },
   ];
+
+  if (gameState.level >= 2) {
+    knots.push(
+      { type: "static", x: cx, y: cy - 195, radius: 14 },
+      { type: "moving", orbitRadius: 190, angle: 2.3, speed: 0.95, radius: 14, x: 0, y: 0 }
+    );
+  }
+
+  gameState.branchKnots = knots;
 }
 
 function updateHud() {
@@ -243,7 +252,7 @@ function update(dt) {
     if (gameState.spawnTimer <= 0) {
       spawnMixedOre();
       gameState.oresRemainingToSpawn -= 1;
-      gameState.spawnTimer = Math.max(0.75, 1.45 - gameState.level * 0.08);
+      gameState.spawnTimer = gameState.level === 1 ? 1.45 : Math.max(0.7, 1.15 - gameState.level * 0.1);
     }
   }
 
@@ -945,15 +954,21 @@ function renderBranchKnots() {
 }
 
 function renderGuidedHint() {
-  if (gameState.level !== 1 || gameState.mode !== GAME_STATES.PLAYING) return;
+  if (gameState.mode !== GAME_STATES.PLAYING) return;
 
   let hint = "";
-  if (gameState.elapsedTime < 6) {
-    hint = "Step 1: Use Arrow Keys / A & D (or Touch/Click) to rotate the centrifuge drum.";
-  } else if (gameState.score === 0) {
-    hint = "Step 2: Spin the drum to fling ores into their matching outer collector rings.";
+  if (gameState.level === 1) {
+    if (gameState.elapsedTime < 6) {
+      hint = "Step 1: Use Arrow Keys / A & D (or Touch/Click) to rotate the centrifuge drum.";
+    } else if (gameState.score === 0) {
+      hint = "Step 2: Spin the drum to fling ores into their matching outer collector rings.";
+    } else {
+      hint = "Step 3: Press Space / C (or Chute button) to balance Left & Right output chutes!";
+    }
+  } else if (gameState.elapsedTime < 5) {
+    hint = `Level ${gameState.level}: Dual-Target Challenge — Balance both chutes & dodge extra branch knots!`;
   } else {
-    hint = "Step 3: Press Space / C (or Chute button) to balance Left & Right output chutes!";
+    return;
   }
 
   ctx.save();
