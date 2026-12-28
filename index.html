@@ -32,6 +32,14 @@
           <span id="hud-ores" class="hud-value">0</span>
         </div>
         <div class="hud-item">
+          <span class="hud-label">Correct</span>
+          <span id="hud-correct" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Errors</span>
+          <span id="hud-incorrect" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
           <span class="hud-label">Chutes (L/R)</span>
           <span id="hud-chutes" class="hud-value">0 / 0</span>
         </div>
@@ -84,6 +92,31 @@
           </ul>
           <div class="menu-actions">
             <button id="back-to-menu-btn" type="button" class="primary-btn">Back to Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="level-complete-screen" class="overlay hidden" aria-label="Level Complete">
+        <div class="overlay-card">
+          <p class="game-code">STAGE CLEARED</p>
+          <h2 id="level-complete-title" class="overlay-heading">Level 1 Complete!</h2>
+          <p id="level-complete-stats" class="game-desc"></p>
+          <div class="menu-actions">
+            <button id="next-level-btn" type="button" class="primary-btn">Next Level</button>
+            <button id="retry-level-btn" type="button" class="secondary-btn">Restart Level</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="game-over-screen" class="overlay hidden" aria-label="Game Over">
+        <div class="overlay-card">
+          <p class="game-code">TERRACE UNSTABLE</p>
+          <h2 class="overlay-heading">Stability Lost</h2>
+          <p id="game-over-stats" class="game-desc"></p>
+          <div class="menu-actions">
+            <button id="gameover-restart-btn" type="button" class="primary-btn">Restart Level</button>
           </div>
         </div>
       </section>

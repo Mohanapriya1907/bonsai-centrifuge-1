@@ -50,14 +50,28 @@ const hudLevel = document.getElementById("hud-level");
 const hudRpm = document.getElementById("hud-rpm");
 const hudStability = document.getElementById("hud-stability");
 const hudOres = document.getElementById("hud-ores");
+const hudCorrect = document.getElementById("hud-correct");
+const hudIncorrect = document.getElementById("hud-incorrect");
 const hudChutes = document.getElementById("hud-chutes");
 const chuteBtn = document.getElementById("chute-btn");
+
+const levelCompleteScreen = document.getElementById("level-complete-screen");
+const levelCompleteTitle = document.getElementById("level-complete-title");
+const levelCompleteStats = document.getElementById("level-complete-stats");
+const nextLevelBtn = document.getElementById("next-level-btn");
+const retryLevelBtn = document.getElementById("retry-level-btn");
+
+const gameOverScreen = document.getElementById("game-over-screen");
+const gameOverStats = document.getElementById("game-over-stats");
+const gameOverRestartBtn = document.getElementById("gameover-restart-btn");
 
 // Game State Variables
 const gameState = {
   mode: GAME_STATES.TITLE,
   score: 0,
   level: 1,
+  correctCount: 0,
+  incorrectCount: 0,
   rpm: 0,
   targetRpm: 0,
   angularVelocity: 0,
@@ -91,9 +105,13 @@ function initCanvasSize() {
   canvas.height = LOGICAL_HEIGHT;
 }
 
-function resetGameState() {
-  gameState.score = 0;
-  gameState.level = 1;
+function resetGameState(keepLevel = false) {
+  if (!keepLevel) {
+    gameState.score = 0;
+    gameState.level = 1;
+  }
+  gameState.correctCount = 0;
+  gameState.incorrectCount = 0;
   gameState.rpm = 0;
   gameState.targetRpm = 0;
   gameState.angularVelocity = 0;
@@ -134,19 +152,32 @@ function updateHud() {
   hudRpm.textContent = Math.round(gameState.rpm);
   hudStability.textContent = `${Math.max(0, Math.round(gameState.stability))}%`;
   hudOres.textContent = gameState.oresRemainingToSpawn + gameState.ores.length;
+  hudCorrect.textContent = gameState.correctCount;
+  hudIncorrect.textContent = gameState.incorrectCount;
   hudChutes.textContent = `${gameState.chuteCounts[0]} / ${gameState.chuteCounts[1]}`;
   chuteBtn.textContent = gameState.activeChute === 0 ? "Chute: Left" : "Chute: Right";
 }
 
-function startGame() {
-  resetGameState();
+function startGame(keepLevel = false) {
+  resetGameState(keepLevel);
   gameState.mode = GAME_STATES.PLAYING;
   titleScreen.classList.add("hidden");
   instructionsScreen.classList.add("hidden");
+  levelCompleteScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
   pauseBtn.disabled = false;
   pauseBtn.textContent = "Pause";
   restartBtn.disabled = false;
   chuteBtn.disabled = false;
+}
+
+function restartGame() {
+  startGame(true);
+}
+
+function nextLevel() {
+  gameState.level += 1;
+  startGame(true);
 }
 
 function toggleChute() {
@@ -230,8 +261,16 @@ function update(dt) {
   // Check Level Complete or Game Over
   if (gameState.stability <= 0) {
     gameState.mode = GAME_STATES.GAME_OVER;
+    gameOverStats.textContent = `Score: ${Math.floor(gameState.score)} • Correct: ${gameState.correctCount} • Errors: ${gameState.incorrectCount}`;
+    gameOverScreen.classList.remove("hidden");
   } else if (gameState.oresRemainingToSpawn === 0 && gameState.ores.length === 0) {
+    const balanced = Math.abs(gameState.chuteCounts[0] - gameState.chuteCounts[1]) <= 2;
+    const balanceBonus = balanced ? 250 * gameState.level : 0;
+    gameState.score += balanceBonus;
     gameState.mode = GAME_STATES.LEVEL_COMPLETE;
+    levelCompleteTitle.textContent = `Level ${gameState.level} Complete!`;
+    levelCompleteStats.textContent = `Final Score: ${Math.floor(gameState.score)} • Correct: ${gameState.correctCount} • Errors: ${gameState.incorrectCount}${balanced ? ` • Balance Bonus: +${balanceBonus}` : ""}`;
+    levelCompleteScreen.classList.remove("hidden");
   }
 
   updateHud();
@@ -356,9 +395,11 @@ function resolveOreCollector(ore) {
   if (targetType.id === ore.type.id) {
     const pts = 100 * gameState.level;
     gameState.score += pts;
+    gameState.correctCount += 1;
     gameState.stability = Math.min(100, gameState.stability + 2);
     spawnFeedback(ore.x, ore.y, `+${pts}`, "#2f5d34", ore.type.color);
   } else {
+    gameState.incorrectCount += 1;
     gameState.stability = Math.max(0, gameState.stability - 12);
     spawnFeedback(ore.x, ore.y, "Mismatch!", "#b33a2b", "#d9534f");
   }
@@ -989,6 +1030,9 @@ backToMenuBtn.addEventListener("click", hideInstructions);
 pauseBtn.addEventListener("click", togglePause);
 restartBtn.addEventListener("click", restartGame);
 chuteBtn.addEventListener("click", toggleChute);
+nextLevelBtn.addEventListener("click", nextLevel);
+retryLevelBtn.addEventListener("click", restartGame);
+gameOverRestartBtn.addEventListener("click", restartGame);
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
