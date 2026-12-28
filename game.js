@@ -47,6 +47,7 @@ const restartBtn = document.getElementById("restart-btn");
 
 const hudScore = document.getElementById("hud-score");
 const hudLevel = document.getElementById("hud-level");
+const hudTime = document.getElementById("hud-time");
 const hudRpm = document.getElementById("hud-rpm");
 const hudStability = document.getElementById("hud-stability");
 const hudOres = document.getElementById("hud-ores");
@@ -77,6 +78,7 @@ const gameState = {
   angularVelocity: 0,
   drumDirection: 1, // 1 = clockwise, -1 = counter-clockwise
   stability: 100,
+  timeRemaining: 75,
   elapsedTime: 0,
   turntableAngle: 0,
   lastFrameTime: 0,
@@ -117,6 +119,7 @@ function resetGameState(keepLevel = false) {
   gameState.angularVelocity = 0;
   gameState.drumDirection = 1;
   gameState.stability = 100;
+  gameState.timeRemaining = gameState.level === 1 ? 75 : 65;
   gameState.elapsedTime = 0;
   gameState.turntableAngle = 0;
   gameState.bonsaiPots = [];
@@ -158,6 +161,9 @@ function initBranchKnots() {
 function updateHud() {
   hudScore.textContent = Math.floor(gameState.score);
   hudLevel.textContent = gameState.level;
+  const secs = Math.max(0, Math.ceil(gameState.timeRemaining));
+  hudTime.textContent = `${secs}s`;
+  hudTime.style.color = secs <= 15 ? "#f28b79" : "";
   hudRpm.textContent = Math.round(gameState.rpm);
   hudStability.textContent = `${Math.max(0, Math.round(gameState.stability))}%`;
   hudOres.textContent = gameState.oresRemainingToSpawn + gameState.ores.length;
@@ -225,6 +231,7 @@ function update(dt) {
   }
 
   gameState.elapsedTime += dt;
+  gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
 
   // Determine player-controlled target angular velocity (rad/s)
   const maxSpeed = 4.2; // ~40 RPM max responsive control
@@ -268,9 +275,10 @@ function update(dt) {
   }
 
   // Check Level Complete or Game Over
-  if (gameState.stability <= 0) {
+  if (gameState.stability <= 0 || gameState.timeRemaining <= 0) {
     gameState.mode = GAME_STATES.GAME_OVER;
-    gameOverStats.textContent = `Score: ${Math.floor(gameState.score)} • Correct: ${gameState.correctCount} • Errors: ${gameState.incorrectCount}`;
+    const reason = gameState.timeRemaining <= 0 ? "Time's Up!" : "Stability Lost!";
+    gameOverStats.textContent = `${reason} • Score: ${Math.floor(gameState.score)} • Correct: ${gameState.correctCount} • Errors: ${gameState.incorrectCount}`;
     gameOverScreen.classList.remove("hidden");
   } else if (gameState.oresRemainingToSpawn === 0 && gameState.ores.length === 0) {
     const balanced = Math.abs(gameState.chuteCounts[0] - gameState.chuteCounts[1]) <= 2;
@@ -380,7 +388,8 @@ function updateOres(dt) {
         if (kDist < ore.radius + knot.radius) {
           ore.hitCooldown = 0.6;
           gameState.stability = Math.max(0, gameState.stability - 8);
-          spawnFeedback(ore.x, ore.y, "Knot Hit!", "#b33a2b", "#7c5838");
+          gameState.timeRemaining = Math.max(0, gameState.timeRemaining - 3);
+          spawnFeedback(ore.x, ore.y, "Knot Hit! -3s", "#b33a2b", "#7c5838");
           break;
         }
       }
@@ -410,7 +419,8 @@ function resolveOreCollector(ore) {
   } else {
     gameState.incorrectCount += 1;
     gameState.stability = Math.max(0, gameState.stability - 12);
-    spawnFeedback(ore.x, ore.y, "Mismatch!", "#b33a2b", "#d9534f");
+    gameState.timeRemaining = Math.max(0, gameState.timeRemaining - 3);
+    spawnFeedback(ore.x, ore.y, "Mismatch! -3s", "#b33a2b", "#d9534f");
   }
   updateHud();
 }
