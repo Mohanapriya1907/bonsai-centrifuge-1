@@ -41,7 +41,9 @@ const gameState = {
   score: 0,
   level: 1,
   rpm: 0,
-  targetRpm: 60,
+  targetRpm: 0,
+  angularVelocity: 0,
+  drumDirection: 1, // 1 = clockwise, -1 = counter-clockwise
   stability: 100,
   elapsedTime: 0,
   turntableAngle: 0,
@@ -52,8 +54,8 @@ const gameState = {
     left: false,
     right: false,
     pointerActive: false,
-    pointerX: 0,
-    pointerY: 0,
+    pointerAngle: 0,
+    pointerSide: 0,
   },
 };
 
@@ -66,7 +68,9 @@ function resetGameState() {
   gameState.score = 0;
   gameState.level = 1;
   gameState.rpm = 0;
-  gameState.targetRpm = 60;
+  gameState.targetRpm = 0;
+  gameState.angularVelocity = 0;
+  gameState.drumDirection = 1;
   gameState.stability = 100;
   gameState.elapsedTime = 0;
   gameState.turntableAngle = 0;
@@ -123,10 +127,25 @@ function update(dt) {
 
   gameState.elapsedTime += dt;
 
-  // Gentle centrifuge spin-up preview for Phase 1
-  gameState.rpm += (gameState.targetRpm - gameState.rpm) * Math.min(1, dt * 1.5);
-  const angularVelocity = (gameState.rpm * Math.PI * 2) / 60;
-  gameState.turntableAngle = (gameState.turntableAngle + angularVelocity * dt) % (Math.PI * 2);
+  // Determine player-controlled target angular velocity (rad/s)
+  const maxSpeed = 4.2; // ~40 RPM max responsive control
+  let steer = 0;
+  if (gameState.input.left) steer -= 1;
+  if (gameState.input.right) steer += 1;
+  if (gameState.input.pointerActive && steer === 0) {
+    steer = gameState.input.pointerSide;
+  }
+
+  const targetVel = steer * maxSpeed;
+  const accel = steer !== 0 ? 7.5 : 3.5; // Smooth acceleration & natural damping
+  gameState.angularVelocity += (targetVel - gameState.angularVelocity) * Math.min(1, dt * accel);
+
+  if (Math.abs(gameState.angularVelocity) > 0.05) {
+    gameState.drumDirection = gameState.angularVelocity >= 0 ? 1 : -1;
+  }
+
+  gameState.turntableAngle = (gameState.turntableAngle + gameState.angularVelocity * dt) % (Math.PI * 2);
+  gameState.rpm = Math.abs((gameState.angularVelocity * 60) / (Math.PI * 2));
 
   updateHud();
 }
@@ -361,26 +380,41 @@ function renderCentrifugeTurntable() {
   ctx.strokeStyle = "#5c3f26";
   ctx.stroke();
 
-  // Inner stone/moss platter
-  ctx.beginPath();
-  ctx.arc(0, 0, radius - 16, 0, Math.PI * 2);
-  ctx.fillStyle = "#e6dfd1";
-  ctx.fill();
-
-  // Radial guide lines to show rotation
-  ctx.strokeStyle = "rgba(92, 63, 38, 0.22)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 6; i++) {
-    const angle = (i * Math.PI) / 3;
+  // 4 visible density drum chambers
+  const chamberColors = [
+    "rgba(196, 98, 61, 0.22)",
+    "rgba(77, 124, 74, 0.22)",
+    "rgba(181, 146, 76, 0.22)",
+    "rgba(88, 128, 148, 0.22)",
+  ];
+  const innerRadius = radius - 14;
+  for (let i = 0; i < 4; i++) {
+    const startAngle = (i * Math.PI) / 2;
+    const endAngle = startAngle + Math.PI / 2;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(angle) * (radius - 18), Math.sin(angle) * (radius - 18));
+    ctx.arc(0, 0, innerRadius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fillStyle = "#e6dfd1";
+    ctx.fill();
+    ctx.fillStyle = chamberColors[i];
+    ctx.fill();
+  }
+
+  // Canopy-pruning baffle dividers
+  ctx.strokeStyle = "#5c3f26";
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
     ctx.stroke();
   }
 
   // Center hub
   ctx.beginPath();
-  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.arc(0, 0, 24, 0, Math.PI * 2);
   ctx.fillStyle = "#4d7c4a";
   ctx.fill();
   ctx.lineWidth = 3;
@@ -388,6 +422,33 @@ function renderCentrifugeTurntable() {
   ctx.stroke();
 
   ctx.restore();
+
+  // Direction indicator arc around the drum rim
+  if (Math.abs(gameState.angularVelocity) > 0.08) {
+    const dir = gameState.drumDirection;
+    const indicatorRadius = radius + 12;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = "#c4623d";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (dir > 0) {
+      ctx.arc(0, 0, indicatorRadius, -0.45, 0.45);
+    } else {
+      ctx.arc(0, 0, indicatorRadius, Math.PI - 0.45, Math.PI + 0.45);
+    }
+    ctx.stroke();
+
+    // Arrowhead
+    const tipAngle = dir > 0 ? 0.45 : Math.PI - 0.45;
+    const tx = Math.cos(tipAngle) * indicatorRadius;
+    const ty = Math.sin(tipAngle) * indicatorRadius;
+    ctx.fillStyle = "#c4623d";
+    ctx.beginPath();
+    ctx.arc(tx, ty, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function render() {
@@ -446,6 +507,29 @@ window.addEventListener("keyup", (e) => {
   if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     gameState.input.right = false;
   }
+});
+
+function updatePointerInput(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = LOGICAL_WIDTH / rect.width;
+  const x = (e.clientX - rect.left) * scaleX;
+  gameState.input.pointerSide = x < TERRACE_LAYOUT.centerX ? -1 : 1;
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (gameState.mode !== GAME_STATES.PLAYING) return;
+  gameState.input.pointerActive = true;
+  updatePointerInput(e);
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  if (!gameState.input.pointerActive) return;
+  updatePointerInput(e);
+});
+
+window.addEventListener("pointerup", () => {
+  gameState.input.pointerActive = false;
+  gameState.input.pointerSide = 0;
 });
 
 // Initialize & Start Loop
