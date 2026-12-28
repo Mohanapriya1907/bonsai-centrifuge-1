@@ -30,6 +30,7 @@ const GAME_STATES = {
   TITLE: "TITLE",
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
   GAME_OVER: "GAME_OVER",
 };
 
@@ -102,8 +103,8 @@ function resetGameState() {
   gameState.turntableAngle = 0;
   gameState.bonsaiPots = [];
   gameState.ores = [];
-  gameState.oresRemainingToSpawn = 12 + gameState.level * 4;
-  gameState.spawnTimer = 0.6;
+  gameState.oresRemainingToSpawn = gameState.level === 1 ? 8 : 12 + gameState.level * 4;
+  gameState.spawnTimer = 0.8;
   gameState.spawnIndex = 0;
   gameState.particles = [];
   gameState.floatingTexts = [];
@@ -224,6 +225,13 @@ function update(dt) {
   const chuteDiff = Math.abs(gameState.chuteCounts[0] - gameState.chuteCounts[1]);
   if (chuteDiff > 3) {
     gameState.stability = Math.max(0, gameState.stability - 3 * dt);
+  }
+
+  // Check Level Complete or Game Over
+  if (gameState.stability <= 0) {
+    gameState.mode = GAME_STATES.GAME_OVER;
+  } else if (gameState.oresRemainingToSpawn === 0 && gameState.ores.length === 0) {
+    gameState.mode = GAME_STATES.LEVEL_COMPLETE;
   }
 
   updateHud();
@@ -895,6 +903,33 @@ function renderBranchKnots() {
   }
 }
 
+function renderGuidedHint() {
+  if (gameState.level !== 1 || gameState.mode !== GAME_STATES.PLAYING) return;
+
+  let hint = "";
+  if (gameState.elapsedTime < 6) {
+    hint = "Step 1: Use Arrow Keys / A & D (or Touch/Click) to rotate the centrifuge drum.";
+  } else if (gameState.score === 0) {
+    hint = "Step 2: Spin the drum to fling ores into their matching outer collector rings.";
+  } else {
+    hint = "Step 3: Press Space / C (or Chute button) to balance Left & Right output chutes!";
+  }
+
+  ctx.save();
+  ctx.fillStyle = "rgba(36, 44, 34, 0.84)";
+  ctx.fillRect(140, 14, LOGICAL_WIDTH - 280, 34);
+  ctx.strokeStyle = "#8d6542";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(140, 14, LOGICAL_WIDTH - 280, 34);
+
+  ctx.fillStyle = "#f5f2ea";
+  ctx.font = "600 13px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(hint, LOGICAL_WIDTH / 2, 31);
+  ctx.restore();
+}
+
 function render() {
   ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
   renderTerraceBackground();
@@ -904,6 +939,7 @@ function render() {
   renderBranchKnots();
   renderOres();
   renderFeedback();
+  renderGuidedHint();
 
   if (gameState.mode === GAME_STATES.PAUSED) {
     ctx.fillStyle = "rgba(30, 38, 28, 0.45)";
@@ -912,6 +948,24 @@ function render() {
     ctx.font = "bold 36px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("PAUSED", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+  } else if (gameState.mode === GAME_STATES.LEVEL_COMPLETE) {
+    ctx.fillStyle = "rgba(30, 44, 28, 0.58)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.fillStyle = "#f5f2ea";
+    ctx.font = "bold 36px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`LEVEL ${gameState.level} COMPLETE!`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 16);
+    ctx.font = "600 18px 'Segoe UI', sans-serif";
+    ctx.fillText(`Score: ${Math.floor(gameState.score)}  •  Press Restart to play again`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 22);
+  } else if (gameState.mode === GAME_STATES.GAME_OVER) {
+    ctx.fillStyle = "rgba(44, 24, 24, 0.62)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.fillStyle = "#f5f2ea";
+    ctx.font = "bold 36px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("TERRACE UNSTABLE", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 16);
+    ctx.font = "600 18px 'Segoe UI', sans-serif";
+    ctx.fillText(`Final Score: ${Math.floor(gameState.score)}  •  Press Restart to try again`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 22);
   }
 }
 
