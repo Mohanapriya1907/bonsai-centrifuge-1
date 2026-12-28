@@ -55,6 +55,7 @@ const hudCorrect = document.getElementById("hud-correct");
 const hudIncorrect = document.getElementById("hud-incorrect");
 const hudChutes = document.getElementById("hud-chutes");
 const chuteBtn = document.getElementById("chute-btn");
+const soundBtn = document.getElementById("sound-btn");
 
 const levelCompleteScreen = document.getElementById("level-complete-screen");
 const levelCompleteTitle = document.getElementById("level-complete-title");
@@ -97,6 +98,7 @@ const gameState = {
   activeChute: 0, // 0 = Left chute, 1 = Right chute
   chuteCounts: [0, 0],
   branchKnots: [],
+  soundEnabled: true,
   input: {
     left: false,
     right: false,
@@ -105,6 +107,57 @@ const gameState = {
     pointerSide: 0,
   },
 };
+
+// Lightweight Web Audio API Sound Effects
+const AudioEngine = {
+  ctx: null,
+  ensureContext() {
+    if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+  playTone(freq, duration, type = "sine", gainVal = 0.12) {
+    if (!gameState.soundEnabled) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  playCollect() {
+    this.playTone(587.33, 0.14, "sine", 0.12);
+    setTimeout(() => this.playTone(880, 0.18, "sine", 0.1), 60);
+  },
+  playError() {
+    this.playTone(170, 0.22, "triangle", 0.14);
+  },
+  playChute() {
+    this.playTone(340, 0.07, "sine", 0.08);
+  },
+  playLevelComplete() {
+    this.playTone(523.25, 0.15, "sine", 0.12);
+    setTimeout(() => this.playTone(659.25, 0.15, "sine", 0.12), 110);
+    setTimeout(() => this.playTone(783.99, 0.28, "sine", 0.14), 220);
+  },
+};
+
+function toggleSound() {
+  gameState.soundEnabled = !gameState.soundEnabled;
+  soundBtn.textContent = gameState.soundEnabled ? "Sound: On" : "Sound: Off";
+}
 
 function initCanvasSize() {
   canvas.width = LOGICAL_WIDTH;
@@ -202,6 +255,7 @@ function nextLevel() {
 function toggleChute() {
   if (gameState.mode !== GAME_STATES.PLAYING) return;
   gameState.activeChute = gameState.activeChute === 0 ? 1 : 0;
+  AudioEngine.playChute();
   updateHud();
 }
 
@@ -289,6 +343,7 @@ function update(dt) {
     const balanceBonus = balanced ? 250 * gameState.level : 0;
     gameState.score += balanceBonus;
     gameState.mode = GAME_STATES.LEVEL_COMPLETE;
+    AudioEngine.playLevelComplete();
     levelCompleteTitle.textContent = `Level ${gameState.level} Complete!`;
     levelCompleteStats.textContent = `Final Score: ${Math.floor(gameState.score)} • Correct: ${gameState.correctCount} • Errors: ${gameState.incorrectCount}${balanced ? ` • Balance Bonus: +${balanceBonus}` : ""}`;
     levelCompleteScreen.classList.remove("hidden");
@@ -393,6 +448,7 @@ function updateOres(dt) {
           ore.hitCooldown = 0.6;
           gameState.stability = Math.max(0, gameState.stability - 8);
           gameState.timeRemaining = Math.max(0, gameState.timeRemaining - 3);
+          AudioEngine.playError();
           spawnFeedback(ore.x, ore.y, "Knot Hit! -3s", "#b33a2b", "#7c5838");
           break;
         }
@@ -419,11 +475,13 @@ function resolveOreCollector(ore) {
     gameState.score += pts;
     gameState.correctCount += 1;
     gameState.stability = Math.min(100, gameState.stability + 2);
+    AudioEngine.playCollect();
     spawnFeedback(ore.x, ore.y, `+${pts}`, "#2f5d34", ore.type.color);
   } else {
     gameState.incorrectCount += 1;
     gameState.stability = Math.max(0, gameState.stability - 12);
     gameState.timeRemaining = Math.max(0, gameState.timeRemaining - 3);
+    AudioEngine.playError();
     spawnFeedback(ore.x, ore.y, "Mismatch! -3s", "#b33a2b", "#d9534f");
   }
   updateHud();
@@ -593,11 +651,12 @@ function drawMiniatureBonsai(x, y, scale) {
   ctx.quadraticCurveTo(-18, -28, -20, -36);
   ctx.stroke();
 
-  // Foliage clouds
+  // Foliage clouds with gentle breeze sway
+  const sway = Math.sin(gameState.elapsedTime * 1.8 + x * 0.02) * 2.5;
   const leaves = [
-    { x: -18, y: -38, r: 15, color: "#3d6e3f" },
-    { x: 14, y: -42, r: 18, color: "#4d7c4a" },
-    { x: 0, y: -56, r: 20, color: "#2f5d34" },
+    { x: -18 + sway * 0.7, y: -38, r: 15, color: "#3d6e3f" },
+    { x: 14 + sway * 0.8, y: -42, r: 18, color: "#4d7c4a" },
+    { x: sway, y: -56, r: 20, color: "#2f5d34" },
   ];
   for (const leaf of leaves) {
     ctx.beginPath();
@@ -1076,6 +1135,7 @@ backToMenuBtn.addEventListener("click", hideInstructions);
 pauseBtn.addEventListener("click", togglePause);
 restartBtn.addEventListener("click", restartGame);
 chuteBtn.addEventListener("click", toggleChute);
+soundBtn.addEventListener("click", toggleSound);
 nextLevelBtn.addEventListener("click", nextLevel);
 retryLevelBtn.addEventListener("click", restartGame);
 gameOverRestartBtn.addEventListener("click", restartGame);
