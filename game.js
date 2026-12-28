@@ -1112,6 +1112,22 @@ function updatePointerInput(e) {
 
 canvas.addEventListener("pointerdown", (e) => {
   if (gameState.mode !== GAME_STATES.PLAYING) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = LOGICAL_WIDTH / rect.width;
+  const x = (e.clientX - rect.left) * scaleX;
+
+  // Clicking far left or far right supply zones switches active chute directly
+  if (x < TERRACE_LAYOUT.centerX - 210) {
+    gameState.activeChute = 0;
+    updateHud();
+    return;
+  }
+  if (x > TERRACE_LAYOUT.centerX + 210) {
+    gameState.activeChute = 1;
+    updateHud();
+    return;
+  }
+
   gameState.input.pointerActive = true;
   updatePointerInput(e);
 });

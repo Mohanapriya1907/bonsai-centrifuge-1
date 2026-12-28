@@ -287,6 +287,23 @@ body {
   transform: translateY(1px);
 }
 
+#controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(36, 44, 34, 0.88);
+  color: var(--hud-muted);
+  font-size: 0.78rem;
+  padding: 6px 12px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+#controls-bar strong {
+  color: var(--hud-text);
+}
+
 /* Mobile adjustments */
 @media (max-width: 640px) {
   #game-container {
